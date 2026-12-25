@@ -114,7 +114,7 @@ public class BatchJobValidator implements Validator {
 		for(Map.Entry<Object,Object> property : properties.entrySet()) {
 			String propertyName = (String) property.getKey();
 			if (!propertyName.startsWith("param.")) {
-				errors.rejectValue("parameters", messageSourceService.getMessage("stockmanagement.batchjob.paramformatinvalid"));
+				errors.rejectValue("parameters", messageSourceService.getMessage("stockmanagement.batchjob.parameterformatnotvalid"));
 				return;
 			}
 			if (propertyName.equals("param.report")) {
@@ -165,6 +165,11 @@ public class BatchJobValidator implements Validator {
 				errors.rejectValue("parameters", messageSourceService.getMessage("stockmanagement.batchjob.supportedparams"));
 				return;
 			}
+		}
+		if (StringUtils.isBlank(object.getLocationScopeUuid())) {
+			// without it the report covers every location and nobody would find it in the list
+			errors.rejectValue("parameters", String.format(messageSourceService.getMessage("stockmanagement.batchjob.fieldrequired"), "Location"));
+			return;
 		}
 		object.setPrivilegeScope(Privileges.APP_STOCKMANAGEMENT_REPORTS);
 	}

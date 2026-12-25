@@ -326,7 +326,6 @@
 
     <globalProperty>
         <property>stockmanagement.observationDispensingLocationConcept</property>
-        <defaultValue>0ebc62ac-4a43-4bbb-a9af-e4269e0f143f</defaultValue>
         <description>
             Observation: dispensing location concept
         </description>
@@ -334,7 +333,6 @@
 
     <globalProperty>
         <property>stockmanagement.observationDrugConcept</property>
-        <defaultValue>46c5508c-a7fb-456f-989c-c3aee01b72f9</defaultValue>
         <description>
             Observation: drug concept
         </description>
