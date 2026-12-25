@@ -4,7 +4,9 @@ import io.swagger.models.Model;
 import io.swagger.models.ModelImpl;
 import io.swagger.models.properties.*;
 import io.swagger.models.properties.StringProperty;
+import org.apache.commons.lang.StringUtils;
 import org.openmrs.module.stockmanagement.api.ModuleConstants;
+import org.openmrs.module.stockmanagement.api.validator.StockOperationActionValidator;
 import org.openmrs.module.stockmanagement.api.StockManagementException;
 import org.openmrs.module.stockmanagement.api.dto.*;
 import org.openmrs.module.webservices.rest.web.RequestContext;
@@ -17,8 +19,9 @@ import org.openmrs.module.webservices.rest.web.representation.RefRepresentation;
 import org.openmrs.module.webservices.rest.web.resource.api.PageableResult;
 import org.openmrs.module.webservices.rest.web.resource.impl.DelegatingResourceDescription;
 import org.openmrs.module.webservices.rest.web.response.ResourceDoesNotSupportOperationException;
+import org.openmrs.module.webservices.rest.web.response.ObjectNotFoundException;
+import org.openmrs.module.webservices.rest.web.response.IllegalRequestException;
 import org.openmrs.module.webservices.rest.web.response.ResponseException;
-import org.springframework.web.client.RestClientException;
 
 @Resource(name = RestConstants.VERSION_1 + "/" + ModuleConstants.MODULE_ID + "/stockoperationaction", supportedClass = StockOperationAction.class, supportedOpenmrsVersions = {
         "1.9.*", "1.10.*", "1.11.*", "1.12.*", "2.*" })
@@ -46,13 +49,22 @@ public class StockOperationActionResource extends ResourceBase<StockOperationAct
 	
 	@Override
 	public StockOperationAction save(StockOperationAction delegate) {
+		// A blank UUID removes the search filter and would select an unrelated operation.
+		if (StringUtils.isBlank(delegate.getUuid())) {
+			throw new IllegalRequestException("Stock operation UUID is required");
+		}
+		if (delegate.getName() == null) {
+			throw new IllegalRequestException("Stock operation action is required");
+		}
+		// webservices.rest 3.2+ no longer runs the @Handler validator on REST saves
+		validateDelegate(new StockOperationActionValidator(), delegate, "stockOperationAction");
 		StockOperationDTO stockOperation = null;
 		try {
 			StockOperationSearchFilter filter = new StockOperationSearchFilter();
 			filter.setStockOperationUuid(delegate.getUuid());
 			Result<StockOperationDTO> result = getStockManagementService().findStockOperations(filter);
 			if (result.getData().isEmpty()) {
-				throw new RestClientException("Stock operation " + delegate.getUuid() + " not found");
+				throw new ObjectNotFoundException("Stock operation " + delegate.getUuid() + " not found");
 			}
 			stockOperation = result.getData().get(0);
 			
@@ -87,7 +99,7 @@ public class StockOperationActionResource extends ResourceBase<StockOperationAct
 			}
 		}
 		catch (StockManagementException exception) {
-			throw new RestClientException(exception.getMessage());
+			throw new IllegalRequestException(safeMessage(exception, "Unable to process the stock operation action"));
 		}
 		return delegate;
 	}
