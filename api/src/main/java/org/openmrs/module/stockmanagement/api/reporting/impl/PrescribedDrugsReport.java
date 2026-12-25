@@ -43,6 +43,24 @@ public class PrescribedDrugsReport extends ReportGenerator {
 	protected void setAdditionFilters(PrescriptionLineFilter filter, Properties parameters) {
 	}
 	
+	/**
+	 * The dispensing place chosen by the prescriber is only one column of the report. An installation
+	 * that does not record it, or whose settings name a concept it does not have, gets that column
+	 * empty instead of a failed report.
+	 */
+	protected Integer getOptionalConceptId(String conceptUuid) {
+		if (StringUtils.isBlank(conceptUuid)) {
+			return null;
+		}
+		Concept concept = Context.getConceptService().getConceptByUuid(conceptUuid);
+		if (concept == null) {
+			log.warn("The prescription reports ignore the concept " + conceptUuid
+			        + " of the module settings because it does not exist");
+			return null;
+		}
+		return concept.getConceptId();
+	}
+	
 	@Override
 	public void generateReport(BatchJob batchJob, Function<BatchJob, Boolean> shouldStopExecution) {
 		this.batchJob = batchJob;
@@ -128,30 +146,9 @@ public class PrescribedDrugsReport extends ReportGenerator {
 				filter.setStockItemCategoryConceptId(concept.getConceptId());
 			}
 			
-			Integer observationDispensingLocationId = null, observationDrugId = null;
-			String configuredConcept = GlobalProperties.getObservationDispensingLocationConcept();
-			if (!StringUtils.isBlank(configuredConcept)) {
-				Concept concept = Context.getConceptService().getConceptByUuid(configuredConcept);
-				if (concept == null) {
-					stockManagementService.failBatchJob(batchJob.getUuid(),
-					    "Concept configured for Observation: dispensing location concept not found");
-					return;
-				}
-				observationDispensingLocationId = concept.getConceptId();
-			}
-			
-			configuredConcept = GlobalProperties.getObservationDrugConcept();
-			if (!StringUtils.isBlank(configuredConcept)) {
-				Concept concept = Context.getConceptService().getConceptByUuid(configuredConcept);
-				if (concept == null) {
-					stockManagementService.failBatchJob(batchJob.getUuid(),
-					    "Concept configured for Observation: drug concept not found");
-					return;
-				}
-				observationDrugId = concept.getConceptId();
-			}
-			filter.setObservationDrugConceptId(observationDrugId);
-			filter.setObservationDispensingLocationConceptId(observationDispensingLocationId);
+			filter.setObservationDrugConceptId(getOptionalConceptId(GlobalProperties.getObservationDrugConcept()));
+			filter.setObservationDispensingLocationConceptId(getOptionalConceptId(GlobalProperties
+			        .getObservationDispensingLocationConcept()));
 			setAdditionFilters(filter, parameters);
 			
 			MessageSourceService messageSourceService = Context.getMessageSourceService();

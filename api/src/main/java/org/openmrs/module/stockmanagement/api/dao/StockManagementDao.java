@@ -5089,7 +5089,8 @@ public class StockManagementDao extends DaoBase {
             }
 
             drugIds.addAll(result.getData().stream().filter(p -> p.getStockItemDrugId() != null).map(p -> p.getStockItemDrugId()).collect(Collectors.toList()));
-            List<Integer> userIds = result.getData().stream().map(p -> p.getOrdererPersonId()).filter(p -> p != null).collect(Collectors.toList());
+            List<Integer> ordererPersonIds = result.getData().stream().map(p -> p.getOrdererPersonId()).filter(p -> p != null).distinct().collect(Collectors.toList());
+            List<Integer> userIds = new ArrayList<>();
             if (addFullfillmentInfo) {
                 userIds.addAll(result.getData().stream().map(p -> p.getDispenserUserId()).filter(p -> p != null).collect(Collectors.toList()));
             }
@@ -5112,6 +5113,8 @@ public class StockManagementDao extends DaoBase {
             }
 
             Map<Integer, List<UserPersonNameDTO>> personNames = getPersonNameByUserIds(userIds.stream().distinct().collect(Collectors.toList())).stream().collect(Collectors.groupingBy(p -> p.getUserId()));
+            // Whoever orders is a provider: the name is that of the person, whose id is not the id of a user account.
+            Map<Integer, List<UserPersonNameDTO>> ordererNames = getPatientNameByPatientIds(ordererPersonIds, false).stream().collect(Collectors.groupingBy(p -> p.getPatientId()));
             Map<Integer, List<UserPersonNameDTO>> patientNames = getPatientNameByPatientIds(patientIds.stream().distinct().collect(Collectors.toList()), true).stream().collect(Collectors.groupingBy(p -> p.getPatientId()));
             Map<String, String> locationNames = getLocationNamesByUuid(fullfillmentLocationUuids);
 
@@ -5190,7 +5193,7 @@ public class StockManagementDao extends DaoBase {
                 }
 
                 if (prescriptionLineItem.getOrdererPersonId() != null) {
-                    List<UserPersonNameDTO> userPersonNameDTO = personNames.get(prescriptionLineItem.getOrdererPersonId());
+                    List<UserPersonNameDTO> userPersonNameDTO = ordererNames.get(prescriptionLineItem.getOrdererPersonId());
                     if (userPersonNameDTO != null) {
                         prescriptionLineItem.setOrdererFamilyName(userPersonNameDTO.get(0).getFamilyName());
                         prescriptionLineItem.setOrdererMiddleName(userPersonNameDTO.get(0).getMiddleName());
